@@ -589,6 +589,13 @@ namespace casadi {
     // Allocate space for return values
     std::vector<int> ret_values(n_);
 
+    // x87 control word of the caller: MinGW threads start with 0x37F (64-bit precision), the caller
+    // (e.g. MATLAB) may use 0x27F; solvers with x87 code (WORHP) then iterate differently than map serial
+    unsigned short x87_cw = 0;
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+    __asm__ volatile("fnstcw %0" : "=m"(x87_cw));
+#endif
+
     // Spawn threads
     std::vector<std::thread> threads;
     for (casadi_int i=0; i<n_; ++i) {
@@ -596,9 +603,12 @@ namespace casadi {
       // Because it was the first iteration to pass tests on MingGW
       // using mingw-std-threads.
       threads.emplace_back(
-        [i](const Function& f, const double** arg, double** res,
+        [i, x87_cw](const Function& f, const double** arg, double** res,
             casadi_int* iw, double* w, casadi_int ind, int& ret,
             Dict& stats_out, double& t_wall_out) {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+              __asm__ volatile("fldcw %0" :: "m"(x87_cw));
+#endif
               ThreadsWork(f, i, arg, res, iw, w, ind, ret, stats_out, t_wall_out);
             },
         std::ref(f_), arg, res, iw, w, casadi_int(ind[i]), std::ref(ret_values[i]),
