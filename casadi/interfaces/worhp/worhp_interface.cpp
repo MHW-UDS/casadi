@@ -564,6 +564,14 @@ namespace casadi {
       }
     }
 
+    // When returning a previous acceptable iterate, WORHP restores X, F, Lambda and Mu,
+    // but G and the last evalF result belong to the last iterate
+    m->arg[0] = m->worhp_o.X;
+    m->arg[1] = d_nlp->p;
+    m->res[0] = m->worhp_o.G;
+    calc_function(m, "nlp_g");
+    d_nlp->objective = m->worhp_o.F / m->worhp_w.ScaleObj;
+
     // Copy outputs
     casadi_copy(m->worhp_o.X, nx_, d_nlp->z);
     casadi_copy(m->worhp_o.G, ng_, d_nlp->z+nx_);
