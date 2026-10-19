@@ -439,6 +439,9 @@ namespace casadi {
 
     if (verbose_) casadi_message("WorhpInterface::starting iteration");
 
+    // Iterations performed; WORHP resets MajorIter when it returns a previous acceptable iterate
+    casadi_int iter_performed = 0;
+
     // Reverse Communication loop
     while (m->worhp_c.status < TerminateSuccess &&  m->worhp_c.status > TerminateError) {
       if (GetUserAction(&m->worhp_c, callWorhp)) {
@@ -447,6 +450,7 @@ namespace casadi {
 
 
       if (GetUserAction(&m->worhp_c, iterOutput)) {
+        iter_performed = std::max(iter_performed, static_cast<casadi_int>(m->worhp_w.MajorIter));
 
         if (!fcallback_.is_null()) {
           m->iter = m->worhp_w.MajorIter;
@@ -568,7 +572,7 @@ namespace casadi {
 
     StatusMsg(&m->worhp_o, &m->worhp_w, &m->worhp_p, &m->worhp_c);
 
-    m->iter = m->worhp_w.MajorIter;
+    m->iter = std::max(iter_performed, static_cast<casadi_int>(m->worhp_w.MajorIter));
     m->iter_sqp = m->worhp_w.MinorIter;
     m->inf_pr = m->worhp_w.NormMax_CV;
     m->inf_du = m->worhp_w.OptiMax;
