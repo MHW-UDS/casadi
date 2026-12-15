@@ -454,6 +454,13 @@ namespace casadi {
     Ipopt::SmartPtr<Ipopt::IpoptApplication> *app =
       static_cast<Ipopt::SmartPtr<Ipopt::IpoptApplication>*>(m->app);
 
+    // Direct output through uout() of the calling thread: init_mem may run in another
+    // thread (map 'thread' checks out the memories in the caller), and solvers in parallel
+    // threads flushing the same stream crashed in Journalist::FlushBuffer
+    StreamJournal* jrnl = dynamic_cast<StreamJournal*>(
+      GetRawPtr((*app)->Jnlst()->GetJournal("console")));
+    if (jrnl) jrnl->SetOutputStream(&casadi::uout());
+
     // Ask Ipopt to solve the problem
     Ipopt::ApplicationReturnStatus status = (*app)->OptimizeTNLP(*userclass);
     m->return_status = return_status_string(status);
